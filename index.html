@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ERP 規劃師刷題</title>
-<meta name="claude:search" content="ERP 規劃師認證考試的線上刷題頁，收錄 441 題四選一選擇題，依 14 章加跨章節分類。可循序或隨機練習、只練錯題，或抽題模擬考後看成績與錯題檢討。作答後立即顯示正解，作答紀錄與錯題本存在瀏覽器裡。">
+<meta name="claude:search" content="ERP 規劃師認證考試的線上刷題頁，收錄 441 題四選一選擇題，可按每日 50 題固定分組，或依 14 章加跨章節分類。可循序或隨機練習、只練錯題，或抽題模擬考後看成績與錯題檢討。作答後立即顯示正解，作答紀錄與錯題本存在瀏覽器裡。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@800&family=Instrument+Sans:wght@400;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -140,11 +140,15 @@ const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let wrongSet=new Set(S.wrong);
 let list=[],i=0,picked=null,exam=null;
 
-$('chap').innerHTML='<option value="all">全部章節（441）</option>'+CH.map(c=>`<option value="${esc(c)}">${esc(c)}（${Q.filter(q=>q.ch===c).length}）</option>`).join('');
-$('chap').value=CH.includes(S.ch)?S.ch:'all';
+const DAYS=[];for(let s=1;s<=441;s+=50)DAYS.push([s,Math.min(s+49,441)]);
+function dayLabel(k){const[a,b]=DAYS[k];const ns=Q.filter(q=>q.n>=a&&q.n<=b);const d=ns.filter(q=>S.rec[q.n]).length;return `第 ${k+1} 天：${a}–${b}　${d===ns.length?'✓ 完成':`已答 ${d}/${ns.length}`}`}
+$('chap').innerHTML='<option value="all">全部題目（441）</option><optgroup label="每日 50 題">'+DAYS.map((_,k)=>`<option value="d${k}">${dayLabel(k)}</option>`).join('')+'</optgroup><optgroup label="依章節">'+CH.map(c=>`<option value="${esc(c)}">${esc(c)}（${Q.filter(q=>q.ch===c).length}）</option>`).join('')+'</optgroup>';
+$('chap').value=[...$('chap').options].some(o=>o.value===S.ch)?S.ch:'all';
 
 function shuffle(a){a=a.slice();for(let k=a.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[a[k],a[j]]=[a[j],a[k]]}return a}
-function pool(){const c=$('chap').value;return Q.filter(q=>c==='all'||q.ch===c).map(q=>q.n)}
+function pool(){const c=$('chap').value;const m=/^d(\d+)$/.exec(c);
+  if(m){const[a,b]=DAYS[+m[1]];return Q.filter(q=>q.n>=a&&q.n<=b).map(q=>q.n)}
+  return Q.filter(q=>c==='all'||q.ch===c).map(q=>q.n)}
 function posKey(){return S.mode+'|'+$('chap').value}
 
 function build(){
@@ -220,7 +224,7 @@ function submit(){
   list.forEach(x=>{const a=exam.ans[x];if(a==null)return;const c=a===byN.get(x).a;S.rec[x]={c,p:a};if(!c)wrongSet.add(x)});
   S.wrong=[...wrongSet];save();
   const wrongs=list.filter(x=>exam.ans[x]!==byN.get(x).a);
-  $('card').innerHTML=`<div class="res"><div class="meta"><span>模擬考成績 · ${esc($('chap').value==='all'?'全部章節':$('chap').value)}</span></div>
+  $('card').innerHTML=`<div class="res"><div class="meta"><span>模擬考成績 · ${esc($('chap').selectedOptions[0].textContent.replace(/　.*/,''))}</span></div>
    <p class="num big">${Math.round(got/n*100)}<span style="font-size:.4em">分</span></p>
    <p>答對 ${got} / ${n} 題，未作答 ${list.filter(x=>exam.ans[x]==null).length} 題。答錯的題目已加入錯題本。</p>
    <div class="nav"><button class="btn" id="rv">逐題檢討</button><button class="btn alt" id="again">再考一次</button></div>
@@ -244,6 +248,7 @@ function renderStats(){
   $('sDone').textContent=r.length;
   $('sRate').textContent=r.length?Math.round(c/r.length*100)+'%':'–';
   $('sWrong').textContent=wrongSet.size;
+  DAYS.forEach((_,k)=>{const o=$('chap').querySelector(`option[value="d${k}"]`);if(o)o.textContent=dayLabel(k)});
 }
 
 document.querySelectorAll('#modes button').forEach(b=>b.onclick=()=>{S.mode=b.dataset.m;picked=null;build()});
